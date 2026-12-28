@@ -512,7 +512,7 @@
             ocrResults.classList.add('hidden');
 
             try {
-                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
                 const payload = {
                     contents: [{
                         role: "user",
@@ -592,7 +592,7 @@
             try {
                 const prompt = `Edita esta captura de pantalla reemplazando exactamente el texto "${origText}" por "${newText}". Es fundamental que mantengas exactamente la misma fuente (tipografía), el mismo tamaño de letra, el mismo grosor, el mismo color, la misma alineación y el mismo fondo exacto del área modificada. No alteres ningún otro elemento, icono o texto de la captura. ${extra}`;
 
-                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${encodeURIComponent(apiKey)}`;
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image-preview:generateContent?key=${encodeURIComponent(apiKey)}`;
                 const payload = {
                     contents: [{
                         role: "user",
