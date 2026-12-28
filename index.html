@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ScreenText AI - Editor de Texto en Capturas</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .drop-zone--over {
+            border-color: #6366f1 !important;
+            background-color: rgba(99, 102, 241, 0.12) !important;
+        }
+        .image-grid-bg {
+            background-image: 
+                linear-gradient(45deg, #1e293b 25%, transparent 25%), 
+                linear-gradient(-45deg, #1e293b 25%, transparent 25%), 
+                linear-gradient(45deg, transparent 75%, #1e293b 75%), 
+                linear-gradient(-45deg, transparent 75%, #1e293b 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col selection:bg-indigo-500/30">
+
+    <!-- Header -->
+    <header class="border-b border-slate-800/80 bg-slate-900/60 backdrop-blur-md sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+                    <i data-lucide="scan-text" class="w-5 h-5 text-white"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-bold tracking-tight bg-gradient-to-r from-white to-slate-400 bg-clip-text text-transparent">
+                        ScreenText AI
+                    </h1>
+                    <p class="text-[11px] text-slate-400 -mt-1 font-medium">Edición tipográfica fiel con IA</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center space-x-2 sm:space-x-3">
+                <button id="api-key-btn" onclick="openApiKeyModal()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white text-xs font-medium flex items-center space-x-1.5 transition-all" title="Configurar API Key de Gemini">
+                    <i data-lucide="key" class="w-3.5 h-3.5 text-indigo-400"></i>
+                    <span id="api-key-status-text" class="hidden sm:inline">API Key</span>
+                    <span id="api-key-dot" class="w-2 h-2 rounded-full bg-amber-500"></span>
+                </button>
+                <button id="download-btn" onclick="downloadResult()" class="hidden px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center space-x-1.5 transition-all shadow-lg shadow-emerald-600/20">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Descargar Resultado</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- API Key Modal -->
+    <div id="api-key-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-white flex items-center space-x-2">
+                    <i data-lucide="key" class="w-4 h-4 text-indigo-400"></i>
+                    <span>Configurar API Key de Gemini</span>
+                </h3>
+                <button onclick="closeApiKeyModal()" class="text-slate-400 hover:text-white p-1 rounded-lg transition-colors">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <p class="text-xs text-slate-400 leading-relaxed">
+                Para usar esta aplicación en GitHub Pages o de forma local, ingresa tu clave de Google AI Studio. Se guardará únicamente en el <code class="text-indigo-300 bg-slate-800 px-1 py-0.5 rounded">localStorage</code> de tu navegador bajo <code class="text-indigo-300 bg-slate-800 px-1 py-0.5 rounded">screentext_gemini_api_key</code>.
+            </p>
+            <div>
+                <label for="api-key-input" class="block text-xs font-medium text-slate-300 mb-1.5">Tu Gemini API Key</label>
+                <div class="relative">
+                    <input type="password" id="api-key-input" placeholder="AIzaSy..." class="w-full rounded-xl bg-slate-950 border border-slate-700 pl-3.5 pr-10 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50">
+                    <button type="button" onclick="toggleApiKeyVisibility()" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white p-1">
+                        <i id="api-key-eye" data-lucide="eye" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+            <div class="flex items-center justify-between pt-2">
+                <button onclick="clearApiKey()" class="text-xs text-red-400 hover:text-red-300 transition-colors">
+                    Borrar clave
+                </button>
+                <div class="flex items-center space-x-2">
+                    <button onclick="closeApiKeyModal()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors">
+                        Cancelar
+                    </button>
+                    <button onclick="saveApiKey()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition-colors shadow-lg shadow-indigo-500/20">
+                        Guardar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+        
+        <!-- Notification Banner -->
+        <div id="message-box" class="hidden mb-6 rounded-xl p-4 flex items-start space-x-3 transition-all duration-300 border">
+            <i id="message-icon" data-lucide="info" class="w-5 h-5 shrink-0 mt-0.5"></i>
+            <div class="flex-1 text-sm min-w-0">
+                <p id="message-title" class="font-semibold"></p>
+                <p id="message-body" class="text-slate-300 mt-0.5 break-words whitespace-pre-wrap"></p>
+            </div>
+            <button onclick="hideMessage()" class="text-slate-400 hover:text-white p-1 rounded-lg transition-colors shrink-0">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
+            
+            <!-- Left Column: Controls -->
+            <div class="lg:col-span-4 flex flex-col space-y-5 order-2 lg:order-1">
+                
+                <!-- Step 1: Upload -->
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-sm font-semibold text-slate-200 flex items-center space-x-2">
+                            <span class="w-6 h-6 rounded-full bg-slate-800 text-indigo-400 text-xs flex items-center justify-center font-bold border border-slate-700">1</span>
+                            <span>Sube tu captura</span>
+                        </h2>
+                        <button id="clear-btn" onclick="resetApp()" class="hidden text-xs text-slate-400 hover:text-red-400 transition-colors flex items-center space-x-1">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                            <span>Limpiar</span>
+                        </button>
+                    </div>
+
+                    <div id="drop-zone" class="border-2 border-dashed border-slate-700 hover:border-indigo-500/60 rounded-xl p-5 text-center cursor-pointer transition-all bg-slate-950/50 group">
+                        <input type="file" id="file-input" accept="image/png, image/jpeg, image/webp" class="hidden">
+                        <div class="flex flex-col items-center space-y-2 pointer-events-none">
+                            <div class="w-10 h-10 rounded-full bg-slate-800/80 group-hover:bg-indigo-500/20 flex items-center justify-center transition-colors">
+                                <i data-lucide="upload-cloud" class="w-5 h-5 text-slate-400 group-hover:text-indigo-400"></i>
+                            </div>
+                            <p class="text-xs font-medium text-slate-200">Clic o arrastra una captura aquí</p>
+                            <p class="text-[11px] text-slate-500">PNG, JPG o WebP</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Step 2: Detect & Replace Text -->
+                <div id="edit-panel" class="bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl opacity-50 pointer-events-none transition-opacity duration-300 space-y-4">
+                    <h2 class="text-sm font-semibold text-slate-200 flex items-center space-x-2">
+                        <span class="w-6 h-6 rounded-full bg-slate-800 text-indigo-400 text-xs flex items-center justify-center font-bold border border-slate-700">2</span>
+                        <span>Modifica el texto</span>
+                    </h2>
+
+                    <!-- AI OCR Detection -->
+                    <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3 space-y-2.5">
+                        <button id="detect-btn" onclick="detectTextWithAI()" class="w-full py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-medium flex items-center justify-center space-x-2 transition-all">
+                            <i data-lucide="scan-text" class="w-4 h-4 text-indigo-400"></i>
+                            <span id="detect-btn-text">Detectar texto automáticamente (OCR)</span>
+                        </button>
+                        <div id="ocr-results" class="hidden flex flex-wrap gap-1.5 max-h-32 overflow-y-auto pt-1"></div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div>
+                            <label for="original-text" class="block text-xs font-medium text-slate-400 mb-1">Texto original (en la captura)</label>
+                            <input type="text" id="original-text" placeholder='Ej: "$150.00" o "Pendiente"' class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50">
+                        </div>
+                        <div>
+                            <label for="new-text" class="block text-xs font-medium text-slate-400 mb-1">Nuevo texto</label>
+                            <input type="text" id="new-text" placeholder='Ej: "$450.00" o "Completado"' class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50">
+                        </div>
+                        <div>
+                            <label for="extra-notes" class="block text-xs font-medium text-slate-400 mb-1">Instrucciones extra (opcional)</label>
+                            <textarea id="extra-notes" rows="2" placeholder="Ej: Mantener el mismo color verde y negritas..." class="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/50 resize-none"></textarea>
+                        </div>
+                    </div>
+
+                    <button id="generate-btn" onclick="applyTextModification()" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-semibold text-sm shadow-lg shadow-indigo-500/25 flex items-center justify-center space-x-2 transition-all">
+                        <i data-lucide="wand-2" class="w-4 h-4"></i>
+                        <span id="generate-btn-text">Aplicar Cambio con IA</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right Column: Preview -->
+            <div class="lg:col-span-8 order-1 lg:order-2 flex flex-col">
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl flex-1 flex flex-col min-h-[480px]">
+                    
+                    <!-- Tabs -->
+                    <div class="flex items-center justify-between mb-3">
+                        <div class="flex space-x-1 bg-slate-950 p-1 rounded-xl border border-slate-800">
+                            <button id="tab-original" onclick="switchTab('original')" class="px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all bg-indigo-600 text-white shadow">
+                                Original
+                            </button>
+                            <button id="tab-result" onclick="switchTab('result')" disabled class="px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all text-slate-400 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed">
+                                Resultado Modificado
+                            </button>
+                        </div>
+                        <span id="status-indicator" class="text-xs text-slate-400">Esperando captura</span>
+                    </div>
+
+                    <!-- Image Container -->
+                    <div class="image-grid-bg relative flex-1 rounded-xl border border-slate-800 overflow-hidden flex items-center justify-center p-4 min-h-[380px]">
+                        
+                        <div id="empty-preview" class="text-center text-slate-500 flex flex-col items-center space-y-3 p-8">
+                            <div class="w-16 h-16 rounded-2xl bg-slate-900 border border-slate-800 flex items-center justify-center">
+                                <i data-lucide="image" class="w-8 h-8 text-slate-600"></i>
+                            </div>
+                            <p class="text-sm font-medium text-slate-400">Sube una captura de pantalla para comenzar</p>
+                        </div>
+
+                        <img id="preview-image" class="hidden max-w-full max-h-[600px] object-contain rounded-lg shadow-2xl" alt="Vista previa">
+
+                        <!-- Loading Overlay -->
+                        <div id="loading-overlay" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center space-y-3 z-20">
+                            <div class="w-10 h-10 border-4 border-indigo-500/30 border-t-indigo-500 rounded-full animate-spin"></div>
+                            <p id="loading-text" class="text-sm font-medium text-slate-200">Procesando con IA...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </main>
+
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+
+        // State & Constants
+        const API_KEY_STORAGE_NAME = 'screentext_gemini_api_key';
+        let originalImageBase64 = null;
+        let originalMimeType = 'image/png';
+        let resultImageDataUrl = null;
+        let currentTab = 'original';
+
+        // DOM Elements
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const editPanel = document.getElementById('edit-panel');
+        const clearBtn = document.getElementById('clear-btn');
+        const downloadBtn = document.getElementById('download-btn');
+        const emptyPreview = document.getElementById('empty-preview');
+        const previewImage = document.getElementById('preview-image');
+        const loadingOverlay = document.getElementById('loading-overlay');
+        const loadingText = document.getElementById('loading-text');
+        const statusIndicator = document.getElementById('status-indicator');
+        const ocrResults = document.getElementById('ocr-results');
+        const originalTextInput = document.getElementById('original-text');
+        const newTextInput = document.getElementById('new-text');
+        const extraNotesInput = document.getElementById('extra-notes');
+        const tabOriginal = document.getElementById('tab-original');
+        const tabResult = document.getElementById('tab-result');
+        const apiKeyModal = document.getElementById('api-key-modal');
+        const apiKeyInput = document.getElementById('api-key-input');
+        const apiKeyDot = document.getElementById('api-key-dot');
+        const apiKeyStatusText = document.getElementById('api-key-status-text');
+        const messageBox = document.getElementById('message-box');
+        const messageIcon = document.getElementById('message-icon');
+        const messageTitle = document.getElementById('message-title');
+        const messageBody = document.getElementById('message-body');
+
+        // ==========================================
+        // Message Box (Notifications & API Errors)
+        // ==========================================
+        function showMessage(title, body, type = 'info') {
+            messageBox.classList.remove('hidden', 'bg-red-950/60', 'border-red-800/80', 'text-red-200', 'bg-emerald-950/60', 'border-emerald-800/80', 'text-emerald-200', 'bg-slate-900', 'border-slate-700', 'text-slate-200');
+            if (type === 'error') {
+                messageBox.classList.add('bg-red-950/60', 'border-red-800/80', 'text-red-200');
+                messageIcon.setAttribute('data-lucide', 'alert-circle');
+            } else if (type === 'success') {
+                messageBox.classList.add('bg-emerald-950/60', 'border-emerald-800/80', 'text-emerald-200');
+                messageIcon.setAttribute('data-lucide', 'check-circle-2');
+            } else {
+                messageBox.classList.add('bg-slate-900', 'border-slate-700', 'text-slate-200');
+                messageIcon.setAttribute('data-lucide', 'info');
+            }
+            messageTitle.textContent = title;
+            messageBody.textContent = body;
+            lucide.createIcons();
+        }
+
+        function hideMessage() {
+            messageBox.classList.add('hidden');
+        }
+
+        function extractApiErrorMessage(rawError) {
+            try {
+                const parsed = JSON.parse(rawError);
+                if (parsed?.error?.message) return parsed.error.message;
+            } catch (_) {
+                // Not JSON, return raw text
+            }
+            return String(rawError || 'Error desconocido al comunicarse con la API.');
+        }
+
+        // ==========================================
+        // API Key Management (localStorage)
+        // ==========================================
+        function getApiKey() {
+            return (localStorage.getItem(API_KEY_STORAGE_NAME) || '').trim();
+        }
+
+        function updateApiKeyIndicator() {
+            const hasKey = Boolean(getApiKey());
+            apiKeyDot.className = hasKey ? 'w-2 h-2 rounded-full bg-emerald-400' : 'w-2 h-2 rounded-full bg-amber-500';
+            apiKeyStatusText.textContent = hasKey ? 'API Lista' : 'API Key';
+        }
+
+        function openApiKeyModal() {
+            apiKeyInput.value = getApiKey();
+            apiKeyModal.classList.remove('hidden');
+            setTimeout(() => apiKeyInput.focus(), 50);
+        }
+
+        function closeApiKeyModal() {
+            apiKeyModal.classList.add('hidden');
+        }
+
+        function toggleApiKeyVisibility() {
+            const eye = document.getElementById('api-key-eye');
+            if (apiKeyInput.type === 'password') {
+                apiKeyInput.type = 'text';
+                eye.setAttribute('data-lucide', 'eye-off');
+            } else {
+                apiKeyInput.type = 'password';
+                eye.setAttribute('data-lucide', 'eye');
+            }
+            lucide.createIcons();
+        }
+
+        function saveApiKey() {
+            const key = apiKeyInput.value.trim();
+            if (!key) {
+                showMessage('Clave vacía', 'Por favor pega tu API Key de Gemini antes de guardar.', 'error');
+                return;
+            }
+            localStorage.setItem(API_KEY_STORAGE_NAME, key);
+            updateApiKeyIndicator();
+            closeApiKeyModal();
+            showMessage('API Key guardada', 'Tu clave se ha guardado en el navegador correctamente.', 'success');
+        }
+
+        function clearApiKey() {
+            localStorage.removeItem(API_KEY_STORAGE_NAME);
+            apiKeyInput.value = '';
+            updateApiKeyIndicator();
+            showMessage('Clave eliminada', 'Se ha borrado la API Key del navegador.', 'info');
+        }
+
+        apiKeyModal.addEventListener('click', (e) => {
+            if (e.target === apiKeyModal) closeApiKeyModal();
+        });
+
+        updateApiKeyIndicator();
+
+        // ==========================================
+        // Image Upload (drop-zone & file-input)
+        // ==========================================
+        dropZone.addEventListener('click', () => {
+            fileInput.click();
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files && e.target.files.length > 0) {
+                handleImageFile(e.target.files[0]);
+            }
+        });
+
+        ['dragenter', 'dragover'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropZone.classList.add('drop-zone--over');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach(eventName => {
+            dropZone.addEventListener(eventName, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                dropZone.classList.remove('drop-zone--over');
+            });
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            const files = e.dataTransfer?.files;
+            if (files && files.length > 0) {
+                handleImageFile(files[0]);
+            }
+        });
+
+        function handleImageFile(file) {
+            if (!file.type.startsWith('image/')) {
+                showMessage('Archivo no válido', 'Por favor selecciona una imagen (PNG, JPG o WebP).', 'error');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const dataUrl = e.target.result;
+                const [header, base64] = dataUrl.split(',');
+                const mimeMatch = header.match(/data:(.*?);/);
+
+                originalMimeType = mimeMatch ? mimeMatch[1] : (file.type || 'image/png');
+                originalImageBase64 = base64;
+                resultImageDataUrl = null;
+
+                previewImage.src = dataUrl;
+                previewImage.classList.remove('hidden');
+                emptyPreview.classList.add('hidden');
+                editPanel.classList.remove('opacity-50', 'pointer-events-none');
+                clearBtn.classList.remove('hidden');
+                downloadBtn.classList.add('hidden');
+                tabResult.disabled = true;
+                ocrResults.innerHTML = '';
+                ocrResults.classList.add('hidden');
+                statusIndicator.textContent = 'Captura cargada';
+
+                switchTab('original');
+                hideMessage();
+            };
+            reader.onerror = () => {
+                showMessage('Error de lectura', 'No se pudo leer el archivo seleccionado.', 'error');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // ==========================================
+        // UI Tabs & Reset
+        // ==========================================
+        function switchTab(tab) {
+            currentTab = tab;
+            if (tab === 'original') {
+                tabOriginal.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all bg-indigo-600 text-white shadow';
+                tabResult.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all text-slate-400 hover:text-white disabled:opacity-40 disabled:cursor-not-allowed';
+                if (originalImageBase64) {
+                    previewImage.src = `data:${originalMimeType};base64,${originalImageBase64}`;
+                }
+            } else if (tab === 'result' && resultImageDataUrl) {
+                tabResult.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all bg-indigo-600 text-white shadow';
+                tabOriginal.className = 'px-3.5 py-1.5 rounded-lg text-xs font-medium transition-all text-slate-400 hover:text-white';
+                previewImage.src = resultImageDataUrl;
+            }
+        }
+
+        function resetApp() {
+            originalImageBase64 = null;
+            resultImageDataUrl = null;
+            fileInput.value = '';
+            previewImage.classList.add('hidden');
+            previewImage.src = '';
+            emptyPreview.classList.remove('hidden');
+            editPanel.classList.add('opacity-50', 'pointer-events-none');
+            clearBtn.classList.add('hidden');
+            downloadBtn.classList.add('hidden');
+            tabResult.disabled = true;
+            ocrResults.innerHTML = '';
+            ocrResults.classList.add('hidden');
+            originalTextInput.value = '';
+            newTextInput.value = '';
+            extraNotesInput.value = '';
+            statusIndicator.textContent = 'Esperando captura';
+            switchTab('original');
+            hideMessage();
+        }
+
+        // ==========================================
+        // API Helper with Retry
+        // ==========================================
+        async function fetchWithRetry(url, options, retries = 3, delay = 1000) {
+            for (let i = 0; i < retries; i++) {
+                const res = await fetch(url, options);
+                if (res.ok) return res;
+                if (res.status === 429 && i < retries - 1) {
+                    await new Promise(r => setTimeout(r, delay));
+                    delay *= 2;
+                    continue;
+                }
+                const errText = await res.text();
+                throw new Error(extractApiErrorMessage(errText) || `Error HTTP ${res.status}`);
+            }
+        }
+
+        // ==========================================
+        // OCR: gemini-2.5-flash
+        // ==========================================
+        async function detectTextWithAI() {
+            if (!originalImageBase64) return;
+            const apiKey = getApiKey();
+            if (!apiKey) {
+                showMessage('API Key requerida', 'Ingresa tu API Key de Gemini para detectar el texto.', 'error');
+                openApiKeyModal();
+                return;
+            }
+
+            loadingText.textContent = 'Detectando texto en la captura...';
+            loadingOverlay.classList.remove('hidden');
+            ocrResults.innerHTML = '';
+            ocrResults.classList.add('hidden');
+
+            try {
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+                const payload = {
+                    contents: [{
+                        role: "user",
+                        parts: [
+                            { text: "Extrae todas las frases o líneas de texto visibles en esta captura de pantalla. Devuelve únicamente un arreglo JSON de cadenas de texto." },
+                            { inlineData: { mimeType: originalMimeType, data: originalImageBase64 } }
+                        ]
+                    }],
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        responseSchema: {
+                            type: "ARRAY",
+                            items: { type: "STRING" }
+                        }
+                    }
+                };
+
+                const response = await fetchWithRetry(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                const textJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!textJson) throw new Error('La API no devolvió texto legible.');
+
+                const lines = JSON.parse(textJson);
+                if (!Array.isArray(lines) || lines.length === 0) {
+                    showMessage('Sin texto detectado', 'No se encontró texto legible en la imagen.', 'info');
+                    return;
+                }
+
+                lines.forEach(line => {
+                    const chip = document.createElement('button');
+                    chip.type = 'button';
+                    chip.className = 'text-left text-[11px] px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-indigo-600/30 border border-slate-700 hover:border-indigo-500/50 text-slate-200 transition-colors truncate max-w-full';
+                    chip.textContent = line;
+                    chip.onclick = () => {
+                        originalTextInput.value = line;
+                        newTextInput.focus();
+                    };
+                    ocrResults.appendChild(chip);
+                });
+                ocrResults.classList.remove('hidden');
+                showMessage('Texto detectado', 'Haz clic en cualquier frase para cargarla en "Texto original".', 'success');
+            } catch (err) {
+                console.error(err);
+                showMessage('Error al detectar texto (OCR)', err.message, 'error');
+            } finally {
+                loadingOverlay.classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // Image Edit: gemini-2.5-flash-image
+        // ==========================================
+        async function applyTextModification() {
+            const origText = originalTextInput.value.trim();
+            const newText = newTextInput.value.trim();
+            const extra = extraNotesInput.value.trim();
+
+            if (!originalImageBase64) return;
+            const apiKey = getApiKey();
+            if (!apiKey) {
+                showMessage('API Key requerida', 'Ingresa tu API Key de Gemini para modificar la captura.', 'error');
+                openApiKeyModal();
+                return;
+            }
+            if (!origText || !newText) {
+                showMessage('Faltan datos', 'Escribe tanto el texto original como el nuevo texto.', 'error');
+                return;
+            }
+
+            loadingText.textContent = 'Modificando captura respetando tipografía y tamaño...';
+            loadingOverlay.classList.remove('hidden');
+
+            try {
+                const prompt = `Edita esta captura de pantalla reemplazando exactamente el texto "${origText}" por "${newText}". Es fundamental que mantengas exactamente la misma fuente (tipografía), el mismo tamaño de letra, el mismo grosor, el mismo color, la misma alineación y el mismo fondo exacto del área modificada. No alteres ningún otro elemento, icono o texto de la captura. ${extra}`;
+
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${encodeURIComponent(apiKey)}`;
+                const payload = {
+                    contents: [{
+                        role: "user",
+                        parts: [
+                            { text: prompt },
+                            { inlineData: { mimeType: originalMimeType, data: originalImageBase64 } }
+                        ]
+                    }],
+                    generationConfig: {
+                        responseModalities: ['TEXT', 'IMAGE']
+                    }
+                };
+
+                const response = await fetchWithRetry(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+                const part = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+                if (!part) {
+                    const textFallback = result?.candidates?.[0]?.content?.parts?.find(p => p.text)?.text;
+                    throw new Error(textFallback || 'La IA no devolvió una imagen modificada.');
+                }
+
+                resultImageDataUrl = `data:${part.inlineData.mimeType};base64,${part.inlineData.data}`;
+                tabResult.disabled = false;
+                downloadBtn.classList.remove('hidden');
+                statusIndicator.textContent = 'Edición completada';
+                switchTab('result');
+                showMessage('¡Listo!', 'Se modificó el texto respetando el formato original de tu captura.', 'success');
+            } catch (err) {
+                console.error(err);
+                showMessage('Error al editar la captura', err.message, 'error');
+            } finally {
+                loadingOverlay.classList.add('hidden');
+            }
+        }
+
+        // ==========================================
+        // Fixed Blob Download
+        // ==========================================
+        function downloadResult() {
+            if (!resultImageDataUrl) return;
+            try {
+                const [header, base64] = resultImageDataUrl.split(',');
+                const mimeMatch = header.match(/data:(.*?);/);
+                const mime = mimeMatch ? mimeMatch[1] : 'image/png';
+                const ext = mime.includes('jpeg') ? 'jpg' : mime.includes('webp') ? 'webp' : 'png';
+
+                const binary = atob(base64);
+                const bytes = new Uint8Array(binary.length);
+                for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+                const blob = new Blob([bytes], { type: mime });
+                const blobUrl = URL.createObjectURL(blob);
+
+                const link = document.createElement('a');
+                link.href = blobUrl;
+                link.download = `captura_editada_${Date.now()}.${ext}`;
+                document.body.appendChild(link);
+                link.click();
+                setTimeout(() => {
+                    document.body.removeChild(link);
+                    URL.revokeObjectURL(blobUrl);
+                }, 1000);
+                showMessage('Descarga iniciada', 'Tu captura modificada se está descargando.', 'success');
+            } catch (err) {
+                window.open(resultImageDataUrl, '_blank');
+                showMessage('Imagen abierta', 'Haz clic derecho y elige "Guardar imagen como..." para descargarla.', 'info');
+            }
+        }
+    </script>
+</body>
+</html>
